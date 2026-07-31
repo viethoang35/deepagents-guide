@@ -35,11 +35,11 @@ runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 import requests
 from dotenv import load_dotenv
 from langgraph.checkpoint.memory import MemorySaver
-from langgraph.types import Command
 
 from deepagents import create_deep_agent
-from deepagents.backends import LocalShellBackend
-from scripts.B5_repo_ops_agent import resolve_decisions
+from harness.backends import local_shell_backend
+from harness.hitl import run_to_completion
+from harness.subagents import test_runner_subagent
 
 load_dotenv()
 
@@ -86,15 +86,11 @@ def make_github_tools(repo: str, pr_number: int):
     return get_pr_diff, post_pr_comment
 
 
-CI_RUNNER_SUBAGENT = {
-    "name": "ci-runner",
-    "description": "Delegate to this agent to run the test suite and report raw output.",
-    "system_prompt": (
-        "You are a CI runner. You ONLY run test commands via the execute tool "
-        "(e.g. `python3 -m pytest -q`). You never edit files. Report the raw "
-        "output back to the orchestrator."
-    ),
-}
+CI_RUNNER_SUBAGENT = test_runner_subagent(
+    name="ci-runner",
+    description="Delegate to this agent to run the test suite and report raw output.",
+    python_cmd="python3",
+)
 
 SYSTEM_PROMPT = (
     "You are a PR review assistant. Call get_pr_diff to fetch the real diff for "
@@ -106,11 +102,10 @@ SYSTEM_PROMPT = (
 
 
 def build_live_pr_review_agent(model: str, test_dir: Path, repo: str, pr_number: int, checkpointer):
-    backend = LocalShellBackend(root_dir=test_dir, virtual_mode=True)
     get_pr_diff, post_pr_comment = make_github_tools(repo, pr_number)
     return create_deep_agent(
         model=model,
-        backend=backend,
+        backend=local_shell_backend(test_dir),
         subagents=[CI_RUNNER_SUBAGENT],
         tools=[get_pr_diff, post_pr_comment],
         system_prompt=SYSTEM_PROMPT,
@@ -136,18 +131,8 @@ def main() -> None:
     print(f">>> local test dir = {test_dir}")
     print(f">>> User: {user_msg}\n")
 
-    agent.invoke({"messages": [{"role": "user", "content": user_msg}]}, config=config)
-
-    state = agent.get_state(config)
-    while state.interrupts:
-        interrupt_value = state.interrupts[0].value
-        decisions = resolve_decisions(interrupt_value["action_requests"], args.interactive)
-        agent.invoke(Command(resume={"decisions": decisions}), config=config)
-        state = agent.get_state(config)
-
-    messages = state.values.get("messages", [])
-    final = messages[-1] if messages else None
-    print(f"\n>>> Agent: {getattr(final, 'content', final)}")
+    final = run_to_completion(agent, config, user_msg, interactive=args.interactive)
+    print(f"\n>>> Agent: {final}")
 
 
 if __name__ == "__main__":

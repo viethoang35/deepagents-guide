@@ -16,8 +16,8 @@ also show up on LangSmith automatically since that's just an env var.
 Each test case:
   1. Copies `workspace/sample-repo/` (intentional bug) into its own tmp
      directory (doesn't touch the demo copy).
-  2. Builds the B5 agent (reusing `build_repo_ops_agent`/`run_to_completion`
-     from `scripts/B5_repo_ops_agent.py` — no duplicated logic).
+  2. Builds the repo-ops agent (reusing `harness.builders.build_repo_ops_agent` and
+     `harness.hitl.run_to_completion` — no duplicated logic).
   3. Runs the agent with auto-approve (same as demo mode, no human needed).
   4. Runs real pytest in the tmp directory, asserts exit code == 0.
 
@@ -40,33 +40,20 @@ import pytest
 from dotenv import load_dotenv
 from langgraph.checkpoint.memory import MemorySaver
 
-from scripts.B5_repo_ops_agent import build_repo_ops_agent, run_to_completion
+from harness.builders import build_repo_ops_agent, REPO_OPS_USER_MSG
+from harness.eval import parse_eval_models
+from harness.hitl import run_to_completion
 
 load_dotenv()
 
 REPO_ROOT = Path(__file__).parent.parent
 SAMPLE_REPO = REPO_ROOT / "workspace" / "sample-repo"
-
-DEFAULT_MODELS = (
-    os.getenv("DEEPAGENTS_MODEL", "openrouter:openai/gpt-4o-mini"),
-    os.getenv("RESEARCHER_MODEL", "openrouter:deepseek/deepseek-chat-v3"),
-)
-MODELS = tuple(
-    dict.fromkeys(  # de-duplicate, preserve order, in case the 2 defaults are the same
-        m.strip()
-        for m in os.getenv("EVAL_MODELS", ",".join(DEFAULT_MODELS)).split(",")
-        if m.strip()
-    )
-)
+MODELS = parse_eval_models()
+USER_MSG = REPO_OPS_USER_MSG
 
 requires_openrouter_key = pytest.mark.skipif(
     not os.getenv("OPENROUTER_API_KEY"),
     reason="This eval calls real models via OpenRouter — needs OPENROUTER_API_KEY in .env",
-)
-
-USER_MSG = (
-    "Run the test suite. If anything fails, diagnose and fix the bug "
-    "with a minimal edit, then rerun the tests to confirm it passes."
 )
 
 

@@ -33,10 +33,9 @@ runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 from dotenv import load_dotenv
 from langgraph.checkpoint.memory import MemorySaver
-from langgraph.types import Command
 
 from deepagents import create_deep_agent
-from scripts.B5_repo_ops_agent import resolve_decisions
+from harness.hitl import run_to_completion
 
 load_dotenv()
 
@@ -93,18 +92,7 @@ def build_support_agent(model: str, checkpointer):
 
 def run_ticket(agent, ticket: str, thread_id: str, interactive: bool) -> str:
     config = {"configurable": {"thread_id": thread_id}}
-    agent.invoke({"messages": [{"role": "user", "content": ticket}]}, config=config)
-
-    state = agent.get_state(config)
-    while state.interrupts:
-        interrupt_value = state.interrupts[0].value
-        decisions = resolve_decisions(interrupt_value["action_requests"], interactive)
-        agent.invoke(Command(resume={"decisions": decisions}), config=config)
-        state = agent.get_state(config)
-
-    messages = state.values.get("messages", [])
-    final = messages[-1] if messages else None
-    return getattr(final, "content", str(final))
+    return run_to_completion(agent, config, ticket, interactive=interactive)
 
 
 def main() -> None:

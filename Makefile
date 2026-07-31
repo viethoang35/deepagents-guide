@@ -55,7 +55,7 @@ sync:
 	uv sync
 
 compile:
-	$(PYTHON) -m py_compile scripts/*.py evals/*.py
+	$(PYTHON) -m py_compile harness/*.py scripts/*.py evals/*.py
 
 b2:
 	$(PYTHON) scripts/B2_quickstart.py

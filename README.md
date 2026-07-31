@@ -27,6 +27,7 @@ adds cost/token tracking. Verified on macOS aarch64, Python 3.12, uv 0.11.
 deepagents-guide/
 ├── pyproject.toml          # deps: deepagents, langchain, langgraph, provider packages
 ├── Makefile                # convenience targets: make b2, make b5, make eval, etc.
+├── harness/                # shared harness (HITL, observability, builders, eval helpers)
 ├── .github/workflows/ci.yml # compile on PR; optional weekly model eval
 ├── .env.example            # copy to .env, fill in one model key
 ├── scripts/

@@ -44,27 +44,16 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, ConsoleSpanExporter
 
+from harness.builders import REPO_OPS_USER_MSG, build_repo_ops_agent
+from harness.eval import has_openrouter_key, parse_eval_models
+from harness.hitl import run_to_completion
+
 load_dotenv()
 
 REPO_ROOT = Path(__file__).parent.parent
 SAMPLE_REPO = REPO_ROOT / "workspace" / "sample-repo"
-USER_MSG = (
-    "Run the test suite. If anything fails, diagnose and fix the bug "
-    "with a minimal edit, then rerun the tests to confirm it passes."
-)
-MODELS = tuple(
-    dict.fromkeys(
-        m.strip()
-        for m in os.getenv(
-            "EVAL_MODELS",
-            ",".join([
-                os.getenv("DEEPAGENTS_MODEL", "openrouter:openai/gpt-4o-mini"),
-                os.getenv("RESEARCHER_MODEL", "openrouter:deepseek/deepseek-chat-v3"),
-            ]),
-        ).split(",")
-        if m.strip()
-    )
-)
+USER_MSG = REPO_OPS_USER_MSG
+MODELS = parse_eval_models()
 PROJECT = os.getenv("LANGSMITH_PROJECT", "deepagents-guide")
 
 
@@ -86,11 +75,6 @@ def setup_tracer():
     return trace.get_tracer(__name__)
 
 
-def has_openrouter_key() -> bool:
-    k = os.getenv("OPENROUTER_API_KEY", "").strip()
-    return k.startswith("sk-or-") and len(k) > 20
-
-
 def run_model_eval(model: str, tracer, *, fake: bool = False) -> float | None:
     """Run the eval for 1 model in a tmp repo, return pytest_pass (1.0/0.0), or
     None if the run itself errored (infrastructure failure, not a model failure).
@@ -109,7 +93,6 @@ def run_model_eval(model: str, tracer, *, fake: bool = False) -> float | None:
             span.set_attribute("eval.mode", "offline-proxy")
         else:
             from langgraph.checkpoint.memory import MemorySaver
-            from scripts.B5_repo_ops_agent import build_repo_ops_agent, run_to_completion
             try:
                 agent = build_repo_ops_agent(model, dest, MemorySaver())
                 config = {"configurable": {"thread_id": f"eval-{model}"}}

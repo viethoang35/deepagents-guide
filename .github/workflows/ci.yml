@@ -31,10 +31,10 @@ jobs:
         run: uv sync
 
       - name: py_compile scripts and evals
-        run: uv run python -m py_compile scripts/*.py evals/*.py
+        run: uv run python -m py_compile harness/*.py scripts/*.py evals/*.py
 
       - name: Verify package imports
-        run: uv run python -c "from scripts.B5_repo_ops_agent import build_repo_ops_agent, resolve_decisions"
+        run: uv run python -c "from harness.builders import build_repo_ops_agent; from harness.hitl import resolve_decisions"
 
   eval:
     name: Model regression eval
