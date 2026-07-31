@@ -107,7 +107,7 @@ b9-live:
 	@test -n "$(REPO)" && test -n "$(PR)" || (echo "Set REPO=owner/repo and PR=<number>"; exit 1)
 	$(PYTHON) scripts/B9_pr_review_agent_live.py --repo $(REPO) --pr $(PR) \
 		$(if $(TEST_DIR),--test-dir $(TEST_DIR),) \
-		$(if $(INTERACTIVE),--interactive,)
+		$(if $(filter 1,$(INTERACTIVE)),--interactive,)
 
 b10:
 	$(PYTHON) scripts/B10_support_triage_agent.py

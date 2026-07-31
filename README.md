@@ -346,3 +346,5 @@ git clone https://github.com/NVIDIA/nemoclaw-community.git vendor-nemoclaw
 ```
 - Multi-model + GPU skills: `vendor-deepagents/examples/nvidia_deep_agent/`
 - Secure blueprint (Deep Agents + OpenShell): `vendor-nemoclaw/examples/harness-engineering-playground/`
+  — deep-research benchmark via a **ralph loop**: run eval → a frontier model proposes harness-profile
+  tweaks → verify; repeats to tune a profile for one model. Optional, not part of Part 1/2.
