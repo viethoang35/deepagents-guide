@@ -31,11 +31,14 @@ of sample-repo (the fixture already does this). Never run with auto-approve on a
 machine with data you care about.
 """
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import uuid
 from pathlib import Path
+
+runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 from dotenv import load_dotenv
 

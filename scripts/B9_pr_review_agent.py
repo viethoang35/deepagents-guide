@@ -26,9 +26,12 @@ Run with manual approval (approve/reject via stdin):
 """
 import argparse
 import os
+import runpy
 import subprocess
 import uuid
 from pathlib import Path
+
+runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 from dotenv import load_dotenv
 from langgraph.checkpoint.memory import MemorySaver

@@ -26,6 +26,8 @@ adds cost/token tracking. Verified on macOS aarch64, Python 3.12, uv 0.11.
 ```
 deepagents-guide/
 ├── pyproject.toml          # deps: deepagents, langchain, langgraph, provider packages
+├── Makefile                # convenience targets: make b2, make b5, make eval, etc.
+├── .github/workflows/ci.yml # compile on PR; optional weekly model eval
 ├── .env.example            # copy to .env, fill in one model key
 ├── scripts/
 │   ├── B2_quickstart.py    # single agent + 1 custom tool (verified through a real API call)
@@ -56,6 +58,15 @@ cp .env.example .env                      # create the env file
 # OPEN .env and fill in: OPENROUTER_API_KEY=sk-or-... (required to run B2/B3)
 # NOTE: if your shell has PYTHONPATH pointing at another venv (e.g. a "Hermes" environment), use env -u PYTHONPATH
 env -u PYTHONPATH uv run --no-sync .venv/bin/python scripts/B2_quickstart.py
+```
+
+Or use the **Makefile** (same commands, shorter):
+```bash
+make sync          # uv sync
+make b2            # B2 quickstart
+make b5            # Step 5 repo-ops agent
+make eval-mini     # eval with gpt-4o-mini only (cheaper)
+make help          # list all targets
 ```
 
 ## Models via OpenRouter (1 key, many models)
@@ -313,6 +324,17 @@ own API — not just trusting the script's own "wrote a span" message.
 - `TypeError: ... unexpected keyword argument 'sub_agents'`: the real API uses `subagents` (no underscore).
 - `KeyError: 'system_prompt'` when passing a sub-agent: use a **dict spec**
   `{"name":..., "system_prompt":..., "model":..., "tools":[...]}` (not a `SubAgent(agent=...)` object).
+- ⚠️ **SECURITY — LocalShellBackend has NO sandbox.** `execute` runs real shell commands as **your user**
+  and is NOT constrained by `virtual_mode` (only filesystem tools are). Never run B5/B9 with auto-approve
+  (default demo mode, no `--interactive`) on a machine with data you care about. For real isolation use
+  Docker/VM or the sandbox backends in `vendor-deepagents/libs/partners/` (modal, runloop, daytona).
+
+## CI (GitHub Actions)
+`.github/workflows/ci.yml` runs on every push/PR to `main`:
+- **compile** — `py_compile` on all scripts + evals, plus a package import check (no API keys needed).
+- **eval** (weekly schedule + manual) — runs `pytest evals/` with `gpt-4o-mini` only; requires
+  `OPENROUTER_API_KEY` as a repository secret. Trigger manually from the Actions tab with
+  **Run workflow → run eval = true**.
 
 ## Advanced examples (from vendor)
 `vendor-deepagents/` and `vendor-nemoclaw/` are **not** committed to this repo (see

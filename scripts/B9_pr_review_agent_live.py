@@ -26,8 +26,11 @@ Run with manual approval before the comment is actually posted:
 """
 import argparse
 import os
+import runpy
 import uuid
 from pathlib import Path
+
+runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 import requests
 from dotenv import load_dotenv

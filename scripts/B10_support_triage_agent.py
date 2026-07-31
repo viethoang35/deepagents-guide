@@ -24,9 +24,12 @@ Run with manual approval on escalation:
 import argparse
 import os
 import re
+import runpy
 import uuid
 from collections import Counter
 from pathlib import Path
+
+runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 from dotenv import load_dotenv
 from langgraph.checkpoint.memory import MemorySaver

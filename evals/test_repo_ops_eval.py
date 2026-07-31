@@ -28,10 +28,13 @@ Change the list of models to evaluate via an env var (default: B2's model + B3's
   EVAL_MODELS="openrouter:openai/gpt-4o-mini,openrouter:deepseek/deepseek-chat-v3"
 """
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+runpy.run_path(str(Path(__file__).resolve().parent.parent / "scripts" / "_ensure_repo_root.py"))
 
 import pytest
 from dotenv import load_dotenv

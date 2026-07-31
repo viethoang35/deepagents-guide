@@ -30,11 +30,14 @@ Note: B5 uses LocalShellBackend (NO sandbox) -> only ever runs against a tmp
 copy of sample-repo. Never auto-approve on a machine with data you care about.
 """
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 from dotenv import load_dotenv
 from opentelemetry import trace
