@@ -32,59 +32,18 @@ from pathlib import Path
 
 runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
-import requests
 from dotenv import load_dotenv
 from langgraph.checkpoint.memory import MemorySaver
 
 from deepagents import create_deep_agent
 from harness.backends import local_shell_backend
+from harness.github import make_live_pr_tools
 from harness.hitl import run_to_completion
 from harness.subagents import test_runner_subagent
 
 load_dotenv()
 
 MODEL = os.getenv("DEEPAGENTS_MODEL", "openrouter:openai/gpt-4o-mini")
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
-GITHUB_API = "https://api.github.com"
-
-
-def _headers() -> dict:
-    if not GITHUB_TOKEN:
-        raise RuntimeError("GITHUB_TOKEN is not set in .env — required to call the GitHub API.")
-    return {
-        "Authorization": f"Bearer {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-
-
-def make_github_tools(repo: str, pr_number: int):
-    """Build the get_pr_diff/post_pr_comment tool pair bound to 1 repo + PR.
-
-    Closures instead of globals so the tools stay simple functions (the shape
-    `create_deep_agent` expects) while still knowing which repo/PR to hit.
-    """
-
-    def get_pr_diff() -> str:
-        """Fetch the real diff for this pull request from the GitHub API."""
-        headers = {**_headers(), "Accept": "application/vnd.github.v3.diff"}
-        resp = requests.get(f"{GITHUB_API}/repos/{repo}/pulls/{pr_number}", headers=headers, timeout=30)
-        resp.raise_for_status()
-        return resp.text
-
-    def post_pr_comment(body: str) -> str:
-        """Post a REAL comment on this pull request via the GitHub API."""
-        resp = requests.post(
-            f"{GITHUB_API}/repos/{repo}/issues/{pr_number}/comments",
-            headers=_headers(),
-            json={"body": body},
-            timeout=30,
-        )
-        resp.raise_for_status()
-        return f"Posted comment: {resp.json().get('html_url')}"
-
-    return get_pr_diff, post_pr_comment
-
 
 CI_RUNNER_SUBAGENT = test_runner_subagent(
     name="ci-runner",
@@ -102,7 +61,7 @@ SYSTEM_PROMPT = (
 
 
 def build_live_pr_review_agent(model: str, test_dir: Path, repo: str, pr_number: int, checkpointer):
-    get_pr_diff, post_pr_comment = make_github_tools(repo, pr_number)
+    get_pr_diff, post_pr_comment = make_live_pr_tools(repo, pr_number)
     return create_deep_agent(
         model=model,
         backend=local_shell_backend(test_dir),

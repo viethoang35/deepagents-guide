@@ -4,7 +4,7 @@ from pathlib import Path
 
 from deepagents import create_deep_agent
 
-from harness.backends import local_shell_backend
+from harness.backends import BackendMode, repo_ops_backend
 from harness.subagents import test_runner_subagent
 
 RUNNER_SUBAGENT = test_runner_subagent(name="runner-agent")
@@ -23,11 +23,24 @@ REPO_OPS_USER_MSG = (
 )
 
 
-def build_repo_ops_agent(model: str, root_dir: Path, checkpointer):
-    """Build the repo-ops agent. Shared with evals and B8 variants."""
+def build_repo_ops_agent(
+    model: str,
+    root_dir: Path,
+    checkpointer,
+    *,
+    backend=None,
+    backend_mode: BackendMode = "local",
+):
+    """Build the repo-ops agent. Shared with evals and B8 variants.
+
+    Pass ``backend`` directly, or set ``backend_mode`` to ``"docker"`` for an
+    isolated container (requires ``uv sync --extra docker`` and a running daemon).
+    """
+    if backend is None:
+        backend = repo_ops_backend(root_dir, mode=backend_mode)
     return create_deep_agent(
         model=model,
-        backend=local_shell_backend(root_dir),
+        backend=backend,
         subagents=[RUNNER_SUBAGENT],
         system_prompt=REPO_OPS_SYSTEM_PROMPT,
         checkpointer=checkpointer,

@@ -30,6 +30,7 @@ help:
 	@echo "  b4-interactive    B4 with manual HITL approval"
 	@echo "  b5                B5 repo-ops agent (auto-approve)"
 	@echo "  b5-interactive    B5 with manual HITL approval"
+	@echo "  b5-docker         B5 repo-ops in Docker sandbox (Tier 3)"
 	@echo "  b6                B6 cross-thread memory"
 	@echo "  b7                B7 LangSmith trace (orchestrator/researcher)"
 	@echo "  b7b               B7b StateGraph multi-agent trace"
@@ -77,6 +78,9 @@ b5:
 
 b5-interactive:
 	$(PYTHON) scripts/B5_repo_ops_agent.py --interactive
+
+b5-docker:
+	$(PYTHON) scripts/B5_repo_ops_agent.py --docker
 
 b6:
 	$(PYTHON) scripts/B6_cross_thread_memory.py

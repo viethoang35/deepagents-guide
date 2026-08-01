@@ -10,14 +10,13 @@ instead of having to manually run B5 and read the log.
 Unlike the full eval suite in `vendor-deepagents/libs/evals` (which requires
 LangSmith tracing, its own registry, radar charts, etc.), this file only uses
 plain pytest — it runs right away, no extra setup needed. If you have
-LANGSMITH_TRACING=true (Step 7 in the README), traces from these eval runs
+LANGCHAIN_TRACING_V2=true (Step 7 in the README), traces from these eval runs
 also show up on LangSmith automatically since that's just an env var.
 
 Each test case:
   1. Copies `workspace/sample-repo/` (intentional bug) into its own tmp
      directory (doesn't touch the demo copy).
-  2. Builds the repo-ops agent (reusing `harness.builders.build_repo_ops_agent` and
-     `harness.hitl.run_to_completion` — no duplicated logic).
+  2. Builds the repo-ops agent (reusing `harness.eval.run_repo_ops_agent_eval`).
   3. Runs the agent with auto-approve (same as demo mode, no human needed).
   4. Runs real pytest in the tmp directory, asserts exit code == 0.
 
@@ -29,27 +28,20 @@ Change the list of models to evaluate via an env var (default: B2's model + B3's
 """
 import os
 import runpy
-import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 runpy.run_path(str(Path(__file__).resolve().parent.parent / "scripts" / "_ensure_repo_root.py"))
 
 import pytest
 from dotenv import load_dotenv
-from langgraph.checkpoint.memory import MemorySaver
 
-from harness.builders import build_repo_ops_agent, REPO_OPS_USER_MSG
-from harness.eval import parse_eval_models
-from harness.hitl import run_to_completion
+from harness.eval import parse_eval_models, pytest_pass_score, run_repo_ops_agent_eval
 
 load_dotenv()
 
 REPO_ROOT = Path(__file__).parent.parent
 SAMPLE_REPO = REPO_ROOT / "workspace" / "sample-repo"
 MODELS = parse_eval_models()
-USER_MSG = REPO_OPS_USER_MSG
 
 requires_openrouter_key = pytest.mark.skipif(
     not os.getenv("OPENROUTER_API_KEY"),
@@ -60,27 +52,17 @@ requires_openrouter_key = pytest.mark.skipif(
 @pytest.fixture
 def tmp_repo(tmp_path: Path) -> Path:
     """Copy sample-repo (intentional bug) into its own tmp directory for each test case."""
-    dest = tmp_path / "sample-repo"
-    shutil.copytree(SAMPLE_REPO, dest, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
-    return dest
+    from harness.eval import copy_sample_repo
+
+    return copy_sample_repo(SAMPLE_REPO, tmp_path)
 
 
 @requires_openrouter_key
 @pytest.mark.parametrize("model", MODELS)
 def test_agent_fixes_bug(model: str, tmp_repo: Path) -> None:
-    agent = build_repo_ops_agent(model, tmp_repo, MemorySaver())
-    config = {"configurable": {"thread_id": f"eval-{model}"}}
+    run_repo_ops_agent_eval(model, tmp_repo)
 
-    run_to_completion(agent, config, USER_MSG, interactive=False)
-
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q"],
-        cwd=tmp_repo,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert result.returncode == 0, (
-        f"[{model}] agent did not leave the repo in a passing state:\n"
-        f"{result.stdout}\n{result.stderr}"
+    score, returncode = pytest_pass_score(tmp_repo)
+    assert returncode == 0, (
+        f"[{model}] agent did not leave the repo in a passing state (pytest_pass={score})"
     )
