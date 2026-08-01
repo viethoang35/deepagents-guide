@@ -34,10 +34,14 @@ to re-read the entire chat history.
   `run_to_completion`, `resolve_decisions` for older `from scripts.B5_repo_ops_agent import ...` paths.
 - **Verified locally**: `make compile`; B9_live uses `harness.github.make_live_pr_tools`.
 
-### Tier 3 (started) — repo-ops production path
-- **`harness/backends.py`**: `docker_sandbox_backend()` via optional `langchain-docker-backend`;
-  `B5 --docker` / `make b5-docker` runs repo-ops inside a container.
-- **Next**: wire draft-PR flow after agent fix using `harness/github.py` (`open_draft_pr`).
+### Tier 3 — repo-ops production path
+- **`harness/backends.py`**: `docker_sandbox_backend()`, `verify_docker_backend()`;
+  `B5 --docker` / `make b5-docker`; `make verify-docker` smoke test (no API calls).
+- **`harness/github.py`**: `publish_draft_pr`, `make_open_draft_pr_tool` (commit → push → draft PR).
+- **`harness/builders.py`**: `build_repo_ops_open_pr_agent` with HITL on `open_draft_pull_request`.
+- **`scripts/B5b_repo_ops_open_pr.py`**: fix sample-repo bug, then open draft PR on `--repo`.
+- **`Makefile`**: `b5b`, `b5b-interactive`, `verify-docker`.
+- **Next**: live-verify `make b5-docker` + `make b5b-interactive` against a real fork.
 
 ## 2026-07-13 (branch `tracing-labs`)
 

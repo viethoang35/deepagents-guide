@@ -58,3 +58,37 @@ def repo_ops_backend(root_dir: Path, mode: BackendMode = "local"):
     if mode == "docker":
         return docker_sandbox_backend(root_dir)
     return local_shell_backend(root_dir)
+
+
+def docker_image_available(image: str = DEFAULT_DOCKER_IMAGE) -> bool:
+    """Return True when the Docker image exists locally."""
+    try:
+        import docker
+
+        docker.from_env().images.get(image)
+        return True
+    except Exception:
+        return False
+
+
+def verify_docker_backend(root_dir: Path, *, image: str = DEFAULT_DOCKER_IMAGE) -> tuple[bool, str]:
+    """Smoke-test the Docker sandbox: daemon reachable, image present, container can run ``pwd``.
+
+    Returns ``(ok, message)`` — does not pull images or call a model API.
+    """
+    if not docker_available():
+        return False, "Docker daemon is not reachable (start Docker Desktop or the daemon)."
+    if not docker_image_available(image):
+        return (
+            False,
+            f"Docker image '{image}' not found locally. Run: docker pull {image}",
+        )
+    try:
+        sandbox = docker_sandbox_backend(root_dir, image=image)
+        if hasattr(sandbox, "execute"):
+            out = sandbox.execute("pwd")
+            preview = str(out)[:120].replace("\n", " ")
+            return True, f"Docker sandbox OK (execute pwd -> {preview})"
+        return True, "Docker sandbox created (execute not tested)"
+    except Exception as e:
+        return False, f"Docker sandbox failed: {e}"

@@ -31,7 +31,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from harness.backends import docker_available
+from harness.backends import docker_available, verify_docker_backend
 from harness.builders import (
     REPO_OPS_SYSTEM_PROMPT,
     REPO_OPS_USER_MSG,
@@ -77,6 +77,13 @@ def main() -> None:
             file=sys.stderr,
         )
         sys.exit(1)
+
+    if args.docker:
+        ok, msg = verify_docker_backend(SAMPLE_REPO)
+        if not ok:
+            print(f">>> {msg}", file=sys.stderr)
+            sys.exit(1)
+        print(f">>> {msg}")
 
     backend_mode = "docker" if args.docker else "local"
     DB_PATH.parent.mkdir(exist_ok=True)

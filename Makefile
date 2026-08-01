@@ -10,7 +10,7 @@ PYTHON := env -u PYTHONPATH uv run --no-sync .venv/bin/python
 PHOENIX := env -u PYTHONPATH uv run --no-sync python -m phoenix.server.main serve
 
 .PHONY: help sync compile \
-	b2 b2-advanced b3 b4 b4-interactive b5 b5-interactive b6 \
+	b2 b2-advanced b3 b4 b4-interactive b5 b5-interactive b5-docker b5b b5b-interactive verify-docker b6 \
 	b7 b7b b8 b8b b12 \
 	b9 b9-interactive b9-live b10 b10-interactive b11 b11-interactive \
 	eval eval-mini phoenix
@@ -31,6 +31,9 @@ help:
 	@echo "  b5                B5 repo-ops agent (auto-approve)"
 	@echo "  b5-interactive    B5 with manual HITL approval"
 	@echo "  b5-docker         B5 repo-ops in Docker sandbox (Tier 3)"
+	@echo "  b5b               B5b fix bug + open draft PR (needs GITHUB_TOKEN + --repo)"
+	@echo "  b5b-interactive   B5b with manual HITL approval"
+	@echo "  verify-docker     Smoke-test Docker sandbox (no API calls)"
 	@echo "  b6                B6 cross-thread memory"
 	@echo "  b7                B7 LangSmith trace (orchestrator/researcher)"
 	@echo "  b7b               B7b StateGraph multi-agent trace"
@@ -81,6 +84,21 @@ b5-interactive:
 
 b5-docker:
 	$(PYTHON) scripts/B5_repo_ops_agent.py --docker
+
+b5b:
+	@echo "Usage: make b5b REPO=owner/repo [BASE=main] [INTERACTIVE=1] [DOCKER=1]"
+	@test -n "$(REPO)" || (echo "Set REPO=owner/repo"; exit 1)
+	$(PYTHON) scripts/B5b_repo_ops_open_pr.py --repo $(REPO) --base $(or $(BASE),main) \
+		$(if $(filter 1,$(INTERACTIVE)),--interactive,) \
+		$(if $(filter 1,$(DOCKER)),--docker,)
+
+b5b-interactive:
+	@echo "Usage: make b5b-interactive REPO=owner/repo [BASE=main]"
+	@test -n "$(REPO)" || (echo "Set REPO=owner/repo"; exit 1)
+	$(PYTHON) scripts/B5b_repo_ops_open_pr.py --repo $(REPO) --base $(or $(BASE),main) --interactive
+
+verify-docker:
+	$(PYTHON) scripts/B5b_repo_ops_open_pr.py --verify-docker-only
 
 b6:
 	$(PYTHON) scripts/B6_cross_thread_memory.py

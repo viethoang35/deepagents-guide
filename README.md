@@ -46,6 +46,7 @@ deepagents-guide/
 │   ├── B3_nemotron_deep_agent.py  # multi-model: orchestrator + researcher sub-agent (OpenRouter)
 │   ├── B4_hardened_agent.py       # durable checkpointer + human-in-the-loop + lightweight observability
 │   ├── B5_repo_ops_agent.py       # agent reads/edits REAL files + sub-agent runs REAL pytest (on the hardened base)
+│   ├── B5b_repo_ops_open_pr.py    # Tier 3: fix bug + HITL-gated draft PR on GitHub
 │   ├── B6_cross_thread_memory.py  # memory=[...]: remembers ACROSS threads (unlike B4's checkpointer, which only remembers within 1 thread)
 │   ├── B7_langsmith_trace.py      # B3's orchestrator/researcher, wired for LangSmith tracing
 │   ├── B7b_multi_agent_trace.py   # same handoff, hand-built with StateGraph instead of create_deep_agent
@@ -162,11 +163,24 @@ Docker running and optional deps:
 ```bash
 uv sync --extra docker
 docker pull ghcr.io/astral-sh/uv:python3.13-bookworm-slim
-make b5-docker          # or: ... B5_repo_ops_agent.py --docker
+make verify-docker       # smoke test (no model API calls)
+make b5-docker           # or: ... B5_repo_ops_agent.py --docker
 ```
 
-GitHub PR helpers for B9 live (`harness/github.py`: comment, draft PR) are the next
-step toward a full "fix and open draft PR" workflow.
+**Tier 3 — Fix and open a draft PR (`B5b`):** after the agent fixes the bug, a
+HITL-gated `open_draft_pull_request` tool commits, pushes a new branch, and opens a
+**draft** PR on GitHub (`harness/github.py` → `publish_draft_pr`).
+
+```bash
+# .env: OPENROUTER_API_KEY + GITHUB_TOKEN (Contents + Pull requests write on target repo)
+make b5b-interactive REPO=YOUR_USER/deepagents-guide
+# or:
+env -u PYTHONPATH uv run --no-sync .venv/bin/python scripts/B5b_repo_ops_open_pr.py \\
+  --repo YOUR_USER/deepagents-guide --interactive
+```
+
+Uses a scratch git repo at `workspace/repo-ops-pr-demo/` (gitignored). Push to a repo
+you control — branches are named `agent/fix-<id>`.
 
 ## Step 6 — Cross-thread memory (different from the checkpointer)
 `B6_cross_thread_memory.py` demonstrates `memory=[...]`, easily confused with the checkpointer (B4)
