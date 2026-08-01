@@ -681,6 +681,11 @@ dependencies = [
     { name = "tavily-python" },
 ]
 
+[package.optional-dependencies]
+docker = [
+    { name = "langchain-docker-backend" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "arize-phoenix", specifier = ">=8.0.0" },
@@ -688,6 +693,7 @@ requires-dist = [
     { name = "deepagents", specifier = ">=0.6.12" },
     { name = "langchain", specifier = ">=1.3.12,<2.0.0" },
     { name = "langchain-anthropic", specifier = ">=1.0.0" },
+    { name = "langchain-docker-backend", marker = "extra == 'docker'", specifier = ">=1.0.0" },
     { name = "langchain-google-genai", specifier = ">=2.0.0" },
     { name = "langchain-openai", specifier = ">=1.0.0" },
     { name = "langchain-openrouter", specifier = ">=0.2.6" },
@@ -698,6 +704,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.0" },
     { name = "tavily-python", specifier = ">=0.7.26" },
 ]
+provides-extras = ["docker"]
 
 [[package]]
 name = "distro"
@@ -715,6 +722,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/8c/8b/57666417c0f90f08bcafa776861060426765fdb422eb10212086fb811d26/dnspython-2.8.0.tar.gz", hash = "sha256:181d3c6996452cb1189c4046c61599b84a5a86e099562ffde77d26984ff26d0f", size = 368251, upload-time = "2025-09-07T18:58:00.022Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/5a/18ad964b0086c6e62e2e7500f7edc89e3faa45033c71c1893d34eed2b2de/dnspython-2.8.0-py3-none-any.whl", hash = "sha256:01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af", size = 331094, upload-time = "2025-09-07T18:57:58.071Z" },
+]
+
+[[package]]
+name = "docker"
+version = "7.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
+    { name = "requests" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/88/7f/731ff914b0255d3d065f45fd4e626d4b8c95dbcbaada049f337a6ac16410/docker-7.2.0.tar.gz", hash = "sha256:cebb93773d334f778e023a7ee352a8d6e13ab1bd3b863a4d4a59dec897df43ac", size = 118731, upload-time = "2026-07-09T14:53:46.39Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/75/23/529140fe1aab80fc6992f93a706deec709140a6397439139a054e1515c45/docker-7.2.0-py3-none-any.whl", hash = "sha256:a3f45fdeb9165e2d25d9a1d02ddf3bc70fb572cf5ebbf9b58558c22caf29b71f", size = 148775, upload-time = "2026-07-09T14:53:45.224Z" },
 ]
 
 [[package]]
@@ -1434,6 +1455,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/2a/b9/e937d0a90b26540bff07e7a7c64349f3b29c2dcc36257cd1cd3fdce17f2a/langchain_core-1.4.9.tar.gz", hash = "sha256:f8078901145bed0466755277500a5a22822a7b628808c4c0a28d4fc88895fcf2", size = 967294, upload-time = "2026-07-08T20:06:54.191Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/84/70/ade2fada52772798ef815b6352b59e71b116aa0c32c3aef5be3dc2cbed12/langchain_core-1.4.9-py3-none-any.whl", hash = "sha256:28e3909e2a10cc81504952d795ac0a9e014c0018121ef89d48dd396fa09ec624", size = 558293, upload-time = "2026-07-08T20:06:52.382Z" },
+]
+
+[[package]]
+name = "langchain-docker-backend"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "deepagents" },
+    { name = "docker" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c3/ad/5a79e7112ff0ae6b61c253ded6e0220292fe0b00e66cb785a338bcf73a30/langchain_docker_backend-1.0.0.tar.gz", hash = "sha256:ac15882defb5d290e96f120426f030a44ea4e3bb92d7185a3be9a98f87da9e7c", size = 107933, upload-time = "2026-06-29T11:41:45.964Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a7/52/f7a4dee18aa9111f13603ce89d91964329c9b5535fbb1dfab6d550810092/langchain_docker_backend-1.0.0-py3-none-any.whl", hash = "sha256:382c69e9b3ebe7af02bacf483c48d8a1490e311f3cfff38e6c5c1ddd7b9011e5", size = 8378, upload-time = "2026-06-29T11:41:44.788Z" },
 ]
 
 [[package]]

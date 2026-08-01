@@ -4,6 +4,45 @@ A running log of changes made to the `deepagents-guide` project, in chronologica
 Goal: let anyone (including future-you) understand where the repo has been without having
 to re-read the entire chat history.
 
+## 2026-07-31 — Tier 1 (infra polish) + Tier 2 (shared harness)
+
+### Tier 1 — Makefile, CI, import robustness
+- **`Makefile`**: convenience targets for every script (`make b2`, `make b5`, `make eval-mini`,
+  `make b9-live REPO=... PR=...`, etc.).
+- **`.github/workflows/ci.yml`**: **compile** on every push/PR (`py_compile` + import check);
+  **eval** on weekly schedule + manual dispatch (`gpt-4o-mini` only, needs
+  `OPENROUTER_API_KEY` repo secret). Bugbot fixes: `inputs.run_eval == true`, fail fast when
+  secret missing, `INTERACTIVE=1` only for `b9-live`.
+- **`scripts/_ensure_repo_root.py`**: repo-root `sys.path` bootstrap wired into B8–B11, B9_live,
+  and `evals/` so `from scripts.*` / `from harness.*` works from any cwd.
+- **`README.md`**: Makefile quickstart, security note (LocalShellBackend), CI docs, ralph loop
+  note in Advanced examples.
+
+### Tier 2 — `harness/` package (complete)
+- New top-level package (registered in `pyproject.toml`): shared code extracted from B4/B5
+  instead of duplicating it across scripts.
+  - `harness/observability.py` — `LocalObservabilityHandler`
+  - `harness/hitl.py` — `resolve_decisions`, `resume_interrupts`, `run_to_completion`
+  - `harness/backends.py` — `local_shell_backend()`, optional Docker via `--extra docker`
+  - `harness/subagents.py` — `test_runner_subagent()` (runner-agent / ci-runner)
+  - `harness/builders.py` — `build_repo_ops_agent`, `REPO_OPS_USER_MSG`, prompts
+  - `harness/eval.py` — `parse_eval_models`, `run_repo_ops_agent_eval`, `pytest_pass_score`
+  - `harness/github.py` — `fetch_pr_diff`, `make_live_pr_tools`, draft-PR helpers (Tier 3)
+- **Migrated**: B4, B5, B9–B11, B9_live, B8/B8b, `evals/test_repo_ops_eval.py` import from `harness/`.
+  CI import check uses `harness.builders` + `harness.hitl`.
+- **Backward compat**: `scripts/B5_repo_ops_agent.py` re-exports `build_repo_ops_agent`,
+  `run_to_completion`, `resolve_decisions` for older `from scripts.B5_repo_ops_agent import ...` paths.
+- **Verified locally**: `make compile`; B9_live uses `harness.github.make_live_pr_tools`.
+
+### Tier 3 — repo-ops production path
+- **`harness/backends.py`**: `docker_sandbox_backend()`, `verify_docker_backend()`;
+  `B5 --docker` / `make b5-docker`; `make verify-docker` smoke test (no API calls).
+- **`harness/github.py`**: `publish_draft_pr`, `make_open_draft_pr_tool` (commit → push → draft PR).
+- **`harness/builders.py`**: `build_repo_ops_open_pr_agent` with HITL on `open_draft_pull_request`.
+- **`scripts/B5b_repo_ops_open_pr.py`**: fix sample-repo bug, then open draft PR on `--repo`.
+- **`Makefile`**: `b5b`, `b5b-interactive`, `verify-docker`.
+- **Next**: live-verify `make b5-docker` + `make b5b-interactive` against a real fork.
+
 ## 2026-07-13 (branch `tracing-labs`)
 
 5 scripts extending LangSmith/Phoenix tracing were authored with the help of an external tool

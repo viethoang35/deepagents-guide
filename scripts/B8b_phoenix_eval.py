@@ -31,9 +31,6 @@ copy of sample-repo. Never auto-approve on a machine with data you care about.
 """
 import os
 import runpy
-import shutil
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -44,9 +41,8 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, ConsoleSpanExporter
 
-from harness.builders import REPO_OPS_USER_MSG, build_repo_ops_agent
-from harness.eval import has_openrouter_key, parse_eval_models
-from harness.hitl import run_to_completion
+from harness.builders import REPO_OPS_USER_MSG
+from harness.eval import copy_sample_repo, has_openrouter_key, parse_eval_models
 
 load_dotenv()
 
@@ -81,8 +77,7 @@ def run_model_eval(model: str, tracer, *, fake: bool = False) -> float | None:
     If fake=True (offline): SKIP the agent (Deep Agent would call the model when
     built), only run real pytest against sample-repo as-is to produce a genuine
     span for Phoenix."""
-    dest = Path(tempfile.mkdtemp()) / "sample-repo"
-    shutil.copytree(SAMPLE_REPO, dest, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    dest = copy_sample_repo(SAMPLE_REPO, Path(tempfile.mkdtemp()))
 
     with tracer.start_as_current_span("eval_run") as span:
         span.set_attribute("eval.model", model)
@@ -92,26 +87,23 @@ def run_model_eval(model: str, tracer, *, fake: bool = False) -> float | None:
             # result on the unmodified repo stands in for a real score.
             span.set_attribute("eval.mode", "offline-proxy")
         else:
-            from langgraph.checkpoint.memory import MemorySaver
+            from harness.eval import run_repo_ops_agent_eval
+
             try:
-                agent = build_repo_ops_agent(model, dest, MemorySaver())
-                config = {"configurable": {"thread_id": f"eval-{model}"}}
-                run_to_completion(agent, config, USER_MSG, interactive=False)
+                run_repo_ops_agent_eval(model, dest, USER_MSG, thread_id=f"eval-{model}")
             except Exception as e:
                 span.set_attribute("eval.status", "error")
                 span.set_attribute("eval.error", str(e))
                 print(f">>> [{model}] agent run errored (not a model failure): {e}")
                 return None
 
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q"],
-            cwd=dest, capture_output=True, text=True, timeout=60,
-        )
-        score = 1.0 if result.returncode == 0 else 0.0
+        from harness.eval import pytest_pass_score
+
+        score, returncode = pytest_pass_score(dest)
         span.set_attribute("eval.status", "ok")
         span.set_attribute("eval.pytest_pass", score)
-        span.set_attribute("eval.pytest_returncode", result.returncode)
-        print(f">>> [{model}] returncode={result.returncode} pytest_pass={score}")
+        span.set_attribute("eval.pytest_returncode", returncode)
+        print(f">>> [{model}] returncode={returncode} pytest_pass={score}")
     return score
 
 

@@ -22,12 +22,22 @@ eval (the plain pytest suite in `evals/`, plus cloud/local variants `B8_*.py`/`B
 (Steps 9–12) applies it to real problems: `B9_*.py`–`B11_*.py` are 3 real-world agents, `B12_*.py`
 adds cost/token tracking. Verified on macOS aarch64, Python 3.12, uv 0.11.
 
+Shared harness code (HITL, observability, repo-ops builder, eval helpers) lives in
+`harness/` — tutorial scripts stay thin; B5 re-exports key symbols for backward compatibility.
+
 ## Structure
 ```
 deepagents-guide/
 ├── pyproject.toml          # deps: deepagents, langchain, langgraph, provider packages
 ├── Makefile                # convenience targets: make b2, make b5, make eval, etc.
-├── harness/                # shared harness (HITL, observability, builders, eval helpers)
+├── harness/                # shared harness (Tier 2 — imported by B4–B11, evals, B8)
+│   ├── hitl.py             # resolve_decisions, resume_interrupts, run_to_completion
+│   ├── observability.py    # LocalObservabilityHandler
+│   ├── backends.py         # local_shell_backend, optional Docker sandbox
+│   ├── subagents.py        # test_runner_subagent (runner-agent / ci-runner)
+│   ├── builders.py         # build_repo_ops_agent, REPO_OPS_USER_MSG
+│   ├── eval.py             # parse_eval_models, run_repo_ops_agent_eval, pytest_pass_score
+│   └── github.py           # fetch_pr_diff, make_live_pr_tools (B9 live)
 ├── .github/workflows/ci.yml # compile on PR; optional weekly model eval
 ├── .env.example            # copy to .env, fill in one model key
 ├── scripts/
@@ -36,6 +46,7 @@ deepagents-guide/
 │   ├── B3_nemotron_deep_agent.py  # multi-model: orchestrator + researcher sub-agent (OpenRouter)
 │   ├── B4_hardened_agent.py       # durable checkpointer + human-in-the-loop + lightweight observability
 │   ├── B5_repo_ops_agent.py       # agent reads/edits REAL files + sub-agent runs REAL pytest (on the hardened base)
+│   ├── B5b_repo_ops_open_pr.py    # Tier 3: fix bug + HITL-gated draft PR on GitHub
 │   ├── B6_cross_thread_memory.py  # memory=[...]: remembers ACROSS threads (unlike B4's checkpointer, which only remembers within 1 thread)
 │   ├── B7_langsmith_trace.py      # B3's orchestrator/researcher, wired for LangSmith tracing
 │   ├── B7b_multi_agent_trace.py   # same handoff, hand-built with StateGraph instead of create_deep_agent
@@ -96,7 +107,9 @@ RESEARCHER_MODEL=openrouter:deepseek/deepseek-chat-v3
 ```
 
 ## Step 4 — Harden the harness (checkpointer + human-in-the-loop + observability)
-`B4_hardened_agent.py` reuses the simple orchestrator but adds 3 things a real environment needs:
+`B4_hardened_agent.py` reuses the simple orchestrator but adds 3 things a real environment needs.
+HITL and observability helpers live in `harness/hitl.py` and `harness/observability.py` (extracted
+in Tier 2 so B5/B9–B11 reuse the same code):
 - **Durable checkpointer** (`SqliteSaver`): state is saved to `workspace/b4_checkpoints.db`, so the
   agent resumes the correct thread after the process is stopped and restarted.
 - **Human-in-the-loop** (`interrupt_on`): tools with real side effects (`send_email`, `delete_file`)
@@ -122,7 +135,8 @@ confined to `workspace/sample-repo/` via `virtual_mode=True` + `root_dir`) inste
 virtual filesystem. The orchestrator delegates to a `runner-agent` sub-agent that runs real `pytest`;
 if a test fails, the orchestrator reads the file itself, fixes the bug with `edit_file`, then reruns
 the tests to confirm. Every `write_file`/`edit_file`/`execute` call is blocked pending approval
-(reusing the exact HITL mechanism from Step 4).
+(reusing the exact HITL mechanism from Step 4). The builder
+(`harness/builders.py` → `build_repo_ops_agent`) is shared with `evals/` and B8 variants.
 
 `workspace/sample-repo/` contains 1 intentional bug (`calc.py` subtracts an extra `1` in
 `average()`) so the agent has something real to diagnose — if you find it already "clean" (no bug),
@@ -141,6 +155,32 @@ env -u PYTHONPATH uv run --no-sync .venv/bin/python scripts/B5_repo_ops_agent.py
 # Manually approve each write_file/edit_file/execute call:
 env -u PYTHONPATH uv run --no-sync .venv/bin/python scripts/B5_repo_ops_agent.py --interactive
 ```
+
+**Tier 3 — Docker sandbox (production-style isolation):** shell and filesystem ops run
+inside a container; `workspace/sample-repo/` is mounted at `/workspace`. Requires
+Docker running and optional deps:
+
+```bash
+uv sync --extra docker
+docker pull ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+make verify-docker       # smoke test (no model API calls)
+make b5-docker           # or: ... B5_repo_ops_agent.py --docker
+```
+
+**Tier 3 — Fix and open a draft PR (`B5b`):** after the agent fixes the bug, a
+HITL-gated `open_draft_pull_request` tool commits, pushes a new branch, and opens a
+**draft** PR on GitHub (`harness/github.py` → `publish_draft_pr`).
+
+```bash
+# .env: OPENROUTER_API_KEY + GITHUB_TOKEN (Contents + Pull requests write on target repo)
+make b5b-interactive REPO=YOUR_USER/deepagents-guide
+# or:
+env -u PYTHONPATH uv run --no-sync .venv/bin/python scripts/B5b_repo_ops_open_pr.py \\
+  --repo YOUR_USER/deepagents-guide --interactive
+```
+
+Uses a scratch git repo at `workspace/repo-ops-pr-demo/` (gitignored). Push to a repo
+you control — branches are named `agent/fix-<id>`.
 
 ## Step 6 — Cross-thread memory (different from the checkpointer)
 `B6_cross_thread_memory.py` demonstrates `memory=[...]`, easily confused with the checkpointer (B4)

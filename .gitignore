@@ -17,3 +17,4 @@ workspace/*.db
 
 # Scratch git repos bootstrapped by demo scripts (nested .git, not meant to be committed)
 workspace/pr-review-repo/
+workspace/repo-ops-pr-demo/

@@ -32,9 +32,6 @@ machine with data you care about.
 """
 import os
 import runpy
-import shutil
-import subprocess
-import sys
 import uuid
 from pathlib import Path
 
@@ -42,9 +39,8 @@ runpy.run_path(str(Path(__file__).resolve().parent / "_ensure_repo_root.py"))
 
 from dotenv import load_dotenv
 
-from harness.builders import REPO_OPS_USER_MSG, build_repo_ops_agent
+from harness.builders import REPO_OPS_USER_MSG
 from harness.eval import has_langsmith_key, has_openrouter_key, parse_eval_models
-from harness.hitl import run_to_completion
 
 load_dotenv()
 
@@ -70,23 +66,16 @@ def build_dataset(client) -> None:
 def run_model_eval(model: str, client) -> float:
     """Run the B5 agent for 1 model (in a tmp repo), return 1.0 if pytest passes, 0.0 if it fails.
     Pushes feedback to LangSmith on the exact run, via an explicit run_id, if a client is set."""
-    from langgraph.checkpoint.memory import MemorySaver
     import tempfile
 
-    dest = Path(tempfile.mkdtemp()) / "sample-repo"
-    shutil.copytree(SAMPLE_REPO, dest, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    from harness.eval import copy_sample_repo, pytest_pass_score, run_repo_ops_agent_eval
 
-    agent = build_repo_ops_agent(model, dest, MemorySaver())
+    dest = copy_sample_repo(SAMPLE_REPO, Path(tempfile.mkdtemp()))
     run_id = uuid.uuid4()
-    config = {"configurable": {"thread_id": f"eval-{model}"}, "run_id": run_id}
-    run_to_completion(agent, config, USER_MSG, interactive=False)
+    run_repo_ops_agent_eval(model, dest, USER_MSG, run_id=run_id, thread_id=f"eval-{model}")
 
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q"],
-        cwd=dest, capture_output=True, text=True, timeout=60,
-    )
-    score = 1.0 if result.returncode == 0 else 0.0
-    print(f">>> [{model}] pytest_returncode={result.returncode} -> pytest_pass={score}")
+    score, returncode = pytest_pass_score(dest)
+    print(f">>> [{model}] pytest_returncode={returncode} -> pytest_pass={score}")
 
     if client is not None:
         try:
