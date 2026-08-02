@@ -41,7 +41,8 @@ to re-read the entire chat history.
 - **`harness/builders.py`**: `build_repo_ops_open_pr_agent` with HITL on `open_draft_pull_request`.
 - **`scripts/B5b_repo_ops_open_pr.py`**: fix sample-repo bug, then open draft PR on `--repo`.
 - **`Makefile`**: `b5b`, `b5b-interactive`, `verify-docker`.
-- **Next**: live-verify `make b5-docker` + `make b5b-interactive` against a real fork.
+- **Live-verified (2026-08-02):** `make verify-docker` OK; `make b5-docker` — agent fixed bug in container (install pytest, edit calc.py, pytest pass); `make b5b REPO=viethoang35/deepagents-guide` — draft PR opened (https://github.com/viethoang35/deepagents-guide/pull/2).
+- **Next**: optional `make b5b REPO=... DOCKER=1`; merge/push branch when ready.
 
 ## 2026-07-13 (branch `tracing-labs`)
 
